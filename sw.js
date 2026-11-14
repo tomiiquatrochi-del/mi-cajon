@@ -1,6 +1,6 @@
 // Guarda la app en el dispositivo para que abra sin conexión.
 // Subí el número de versión cada vez que cambien los archivos de la app.
-const CACHE = "mi-cajon-v1";
+const CACHE = "mi-cajon-v2";
 const SHELL = ["./", "index.html", "styles.css", "app.js", "firebase-config.js", "manifest.webmanifest", "icons/icon-192.png"];
 
 self.addEventListener("install", (e) => {
