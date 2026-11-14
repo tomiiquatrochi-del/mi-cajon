@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Mi Cajón</title>
+<meta name="description" content="Control del efectivo de tu caja: ingresos, gastos y saldo en pesos y dólares.">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#edf1ee">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101613">
+<meta name="color-scheme" content="light dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mi Cajón">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main class="wrap" id="login" lang="es" hidden>
+  <header>
+    <h1>Mi Cajón</h1>
+    <p class="note">Entrá con tu cuenta para ver tu caja desde cualquier dispositivo.</p>
+  </header>
+  <button type="button" class="btn2" id="g-btn">Continuar con Google</button>
+  <div class="sep">o con email</div>
+  <form id="login-form">
+    <div class="field">
+      <label class="label" for="email">Email</label>
+      <input type="email" id="email" autocomplete="email" autocapitalize="none" enterkeyhint="next" required>
+    </div>
+    <div class="field">
+      <label class="label" for="pass">Contraseña</label>
+      <input type="password" id="pass" autocomplete="current-password" enterkeyhint="go" minlength="6" required>
+    </div>
+    <p class="note warn" id="login-err" hidden></p>
+    <button type="submit" class="btn" id="entrar">Entrar</button>
+    <button type="button" class="btn2" id="crear">Crear cuenta nueva</button>
+    <button type="button" class="link" id="olvide">Olvidé mi contraseña</button>
+  </form>
+</main>
+
+<div class="wrap" id="app" lang="es">
+  <header>
+    <h1>Mi Cajón</h1>
+    <p class="note" id="estado">Cargando tus movimientos…</p>
+  </header>
+
+  <div class="grupo">
+    <div class="saldos" aria-live="polite">
+      <div class="saldo"><span class="label">Pesos en la caja</span><span class="num" id="saldo-ars">…</span></div>
+      <div class="saldo"><span class="label">Dólares en la caja</span><span class="num" id="saldo-usd">…</span></div>
+    </div>
+    <button type="button" class="btn2" id="conte-btn" aria-expanded="false" aria-controls="conte">Conté la caja</button>
+    <form id="conte" autocomplete="off" hidden>
+      <p class="note">Escribí lo que contaste y la app anota la diferencia como ajuste. Un ajuste cambia el saldo, pero no cuenta como ingreso ni como gasto. Dejá vacía la moneda que no contaste.</p>
+      <div class="field">
+        <label class="label" for="c-ars">Pesos contados</label>
+        <input type="text" id="c-ars" inputmode="decimal" enterkeyhint="next" placeholder="Sin contar">
+      </div>
+      <div class="field">
+        <label class="label" for="c-usd">Dólares contados</label>
+        <input type="text" id="c-usd" inputmode="decimal" enterkeyhint="done" placeholder="Sin contar">
+      </div>
+      <p class="note" id="conte-prev" hidden></p>
+      <div class="acciones">
+        <button type="button" class="btn2" id="conte-cancel">Cancelar</button>
+        <button type="submit" class="btn" id="conte-ok" disabled>Ajustar saldo</button>
+      </div>
+    </form>
+  </div>
+
+  <section id="anotar">
+    <h2 id="form-title">Anotar</h2>
+    <form id="form" autocomplete="off">
+      <div class="seg" role="radiogroup" aria-label="Tipo">
+        <label><input type="radio" name="tipo" id="tipo-in" value="in" checked><span>Guardé plata</span></label>
+        <label><input type="radio" name="tipo" id="tipo-out" value="out"><span>Saqué / gasté</span></label>
+      </div>
+      <div class="seg" role="radiogroup" aria-label="Moneda">
+        <label><input type="radio" name="moneda" id="mon-ars" value="ARS" checked><span>Pesos $</span></label>
+        <label><input type="radio" name="moneda" id="mon-usd" value="USD"><span>Dólares US$</span></label>
+      </div>
+      <div class="field">
+        <label class="label" for="monto">Monto</label>
+        <input type="text" id="monto" inputmode="decimal" enterkeyhint="next" placeholder="0">
+      </div>
+      <div class="field">
+        <label class="label" for="cat" id="cat-label">Categoría del ingreso</label>
+        <input type="text" id="cat" maxlength="30" enterkeyhint="next" autocapitalize="sentences" placeholder="Ej: Sueldo">
+        <div class="chips" id="chips"></div>
+      </div>
+      <div class="field">
+        <label class="label" for="fecha">Fecha</label>
+        <input type="date" id="fecha">
+      </div>
+      <div class="field">
+        <label class="label" for="nota">Nota (opcional)</label>
+        <input type="text" id="nota" maxlength="80" enterkeyhint="done" autocapitalize="sentences" placeholder="Ej: cobro de un trabajo, supermercado">
+      </div>
+      <div class="acciones">
+        <button type="button" class="btn2" id="cancelar" hidden>Cancelar</button>
+        <button type="submit" class="btn" id="guardar" disabled>Escribí un monto</button>
+      </div>
+      <p class="note warn" id="error" hidden></p>
+    </form>
+  </section>
+
+  <section id="meses" hidden>
+    <h2>Ingresos mes a mes</h2>
+    <div class="cats" id="meses-body"></div>
+    <p class="note">Últimos 12 meses. No incluye los ajustes por conteo.</p>
+  </section>
+
+  <section>
+    <div class="meshead">
+      <button type="button" id="prev" aria-label="Mes anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h2 id="mes"></h2>
+      <button type="button" id="next" aria-label="Mes siguiente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+    <div class="resumen">
+      <div class="rin"><span class="label">Entró</span><span class="num" id="r-in-ars">$ 0</span><span class="num" id="r-in-usd">US$ 0</span></div>
+      <div class="rout"><span class="label">Salió</span><span class="num" id="r-out-ars">$ 0</span><span class="num" id="r-out-usd">US$ 0</span></div>
+    </div>
+    <div class="cats" id="cats-out" hidden>
+      <h2>Gastos por categoría</h2>
+      <div class="cats" id="cats-out-body"></div>
+    </div>
+    <div class="cats" id="cats-in" hidden>
+      <h2>Ingresos por categoría</h2>
+      <div class="cats" id="cats-in-body"></div>
+    </div>
+    <h2 id="mov-title" hidden>Movimientos</h2>
+    <ul class="lista" id="lista" hidden></ul>
+    <p class="vacio" id="vacio">Acá va a aparecer cada vez que guardes o saques plata. Anotá el primer monto arriba y el total se calcula solo.</p>
+  </section>
+
+  <section class="cuenta" id="cuenta">
+    <h2>Cuenta y copia de seguridad</h2>
+    <p class="note mail" id="cuenta-mail"></p>
+    <div class="acciones">
+      <button type="button" class="btn2" id="exportar">Copiar mis datos</button>
+      <button type="button" class="btn2" id="importar-btn" aria-expanded="false" aria-controls="importar">Importar datos</button>
+    </div>
+    <p class="note" id="copia-msg" hidden></p>
+    <form id="importar" autocomplete="off" hidden>
+      <div class="field">
+        <label class="label" for="importar-txt">Pegá acá la copia de tus datos</label>
+        <textarea id="importar-txt" spellcheck="false" autocapitalize="none"></textarea>
+      </div>
+      <p class="note">Importar suma los movimientos de la copia a los que ya tenés; no borra nada.</p>
+      <div class="acciones">
+        <button type="button" class="btn2" id="importar-cancel">Cancelar</button>
+        <button type="submit" class="btn" id="importar-ok">Importar</button>
+      </div>
+    </form>
+    <button type="button" class="btn2" id="salir" hidden>Cerrar sesión</button>
+  </section>
+</div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
