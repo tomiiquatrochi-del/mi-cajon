@@ -54,6 +54,11 @@
       <div class="saldo"><span class="label">Pesos en la caja</span><span class="num" id="saldo-ars">…</span></div>
       <div class="saldo"><span class="label">Dólares en la caja</span><span class="num" id="saldo-usd">…</span></div>
     </div>
+    <div class="blue" id="blue" hidden>
+      <div class="blue-fila"><span class="label">Dólar blue</span><span class="note" id="blue-cuando"></span></div>
+      <div class="blue-vals"><span>Compra <b class="num" id="blue-compra"></b></span><span>Venta <b class="num" id="blue-venta"></b></span></div>
+      <p class="note" id="blue-total" hidden></p>
+    </div>
     <button type="button" class="btn2" id="conte-btn" aria-expanded="false" aria-controls="conte">Conté la caja</button>
     <form id="conte" autocomplete="off" hidden>
       <p class="note">Escribí lo que contaste y la app anota la diferencia como ajuste. Un ajuste cambia el saldo, pero no cuenta como ingreso ni como gasto. Dejá vacía la moneda que no contaste.</p>

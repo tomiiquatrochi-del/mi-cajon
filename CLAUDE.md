@@ -16,6 +16,8 @@ App personal para llevar el control del efectivo de una caja (pesos y dólares).
 - `sw.js`: service worker para uso sin conexión. `manifest.webmanifest` e `icons/`: instalación como app.
 - SDK de Firebase cargado por `import()` desde `www.gstatic.com/firebasejs/10.12.2/`.
 
+- Cotización del dólar blue: se consulta desde el navegador a `dolarapi.com` y, si falla, a `api.bluelytics.com.ar` (gratis, sin clave). La última cotización se guarda en `localStorage`.
+
 ## Modelo de datos
 
 Firestore: `users/{uid}/meses/{AAAA-MM}` → `{ items: { <id>: movimiento } }`.

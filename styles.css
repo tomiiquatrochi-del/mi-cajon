@@ -126,3 +126,7 @@ textarea{min-height:120px;font-size:16px;resize:vertical}
 #login h1{font-size:28px}
 .sep{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:13px}
 .sep::before,.sep::after{content:"";flex:1;height:1px;background:var(--line)}
+.blue{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.blue-fila{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px}
+.blue-vals{display:flex;flex-wrap:wrap;gap:6px 24px}
+.blue-vals b{font-size:18px;font-weight:600;margin-left:4px;white-space:nowrap}

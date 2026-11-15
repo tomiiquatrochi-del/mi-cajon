@@ -1,6 +1,6 @@
 // Guarda la app en el dispositivo para que abra sin conexión.
 // Subí el número de versión cada vez que cambien los archivos de la app.
-const CACHE = "mi-cajon-v2";
+const CACHE = "mi-cajon-v3";
 const SHELL = ["./", "index.html", "styles.css", "app.js", "firebase-config.js", "manifest.webmanifest", "icons/icon-192.png"];
 
 self.addEventListener("install", (e) => {
@@ -29,5 +29,5 @@ self.addEventListener("fetch", (e) => {
     // Librerías y tipografías con versión fija: primero la copia guardada.
     e.respondWith(caches.match(req).then((r) => r || fetch(req).then(put)));
   }
-  // El resto (Firebase, Google) va directo a la red.
+  // El resto (Firebase, Google, cotización del dólar) va directo a la red.
 });

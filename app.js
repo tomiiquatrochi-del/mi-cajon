@@ -66,7 +66,7 @@ function render(){
   $("r-out-ars").textContent = money(r.outARS / 100, "ARS"); $("r-out-usd").textContent = money(r.outUSD / 100, "USD");
   $("mes").textContent = cap(mesLargo(viewKey));
   $("next").disabled = viewKey >= thisKey;
-  renderCats(items, "out"); renderCats(items, "in"); renderMeses(items, thisKey); renderChips(); conteRefresh();
+  renderCats(items, "out"); renderCats(items, "in"); renderMeses(items, thisKey); renderChips(); conteRefresh(); renderBlue();
 
   var list = $("lista");
   var mine = items.filter(function(x){ return x.key === viewKey; });
@@ -311,6 +311,48 @@ $("conte").addEventListener("submit", function(ev){
   viewKey = key; conteToggle(false); render();
 });
 
+/* ---- Cotización del dólar blue ---- */
+var BLUE_KEY = "mi-cajon-blue", blue = null, blueAt = 0;
+try { blue = JSON.parse(localStorage.getItem(BLUE_KEY) || "null"); } catch(e){ blue = null; }
+function renderBlue(){
+  var ok = blue && blue.c > 0 && blue.v > 0;
+  $("blue").hidden = !ok;
+  if (!ok) return;
+  $("blue-compra").textContent = money(blue.c, "ARS");
+  $("blue-venta").textContent = money(blue.v, "ARS");
+  var d = new Date(blue.f), hoy = dstr(d) === today();
+  $("blue-cuando").textContent = blue.src + " · " + (isNaN(d) ? "sin fecha"
+    : (hoy ? "hoy " : d.toLocaleDateString("es-AR", {day:"numeric", month:"short"}) + " ") + d.toLocaleTimeString("es-AR", {hour:"2-digit", minute:"2-digit", hour12:false}));
+  var usd = lastTot.USD, t = $("blue-total");
+  t.hidden = !(loaded && usd > 0);
+  if (!t.hidden) {
+    var enPesos = Math.round(usd * blue.c);   // centavos de peso, al valor de compra
+    t.textContent = ("Tus " + money(usd / 100, "USD") + " equivalen a " + money(Math.round(enPesos / 100), "ARS")
+      + " al valor de compra. Todo junto: " + money(Math.round((lastTot.ARS + enPesos) / 100), "ARS") + ".").replace(/\$ /g, "$\u00a0");
+  }
+}
+function fetchBlue(){
+  blueAt = Date.now();
+  function get(url, pick, src){
+    return fetch(url, {cache:"no-store"}).then(function(r){ if (!r.ok) throw 0; return r.json(); }).then(function(j){
+      var q = pick(j); q.src = src;
+      if (!(q.c > 0) || !(q.v > 0)) throw 0;
+      return q;
+    });
+  }
+  get("https://dolarapi.com/v1/dolares/blue", function(j){ return {c:+j.compra, v:+j.venta, f:Date.parse(j.fechaActualizacion)}; }, "DolarApi")
+    .catch(function(){
+      return get("https://api.bluelytics.com.ar/v2/latest", function(j){ return {c:+j.blue.value_buy, v:+j.blue.value_sell, f:Date.parse(j.last_update)}; }, "Bluelytics");
+    })
+    .then(function(q){
+      blue = q; try { localStorage.setItem(BLUE_KEY, JSON.stringify(q)); } catch(e){}
+      renderBlue();
+    }, function(){ /* sin conexión: queda la última cotización guardada, con su fecha */ });
+}
+document.addEventListener("visibilitychange", function(){
+  if (document.visibilityState === "visible" && Date.now() - blueAt > 15 * 60000) fetchBlue();
+});
+
 /* ---- Copia de seguridad ---- */
 function copiaMsg(t, warn){ var p = $("copia-msg"); p.textContent = t; p.hidden = false; p.classList.toggle("warn", !!warn); }
 function limpio(){
@@ -391,7 +433,7 @@ function loginErr(e){
   p.hidden = false;
 }
 async function start(){
-  resetForm(); refreshBtn(); render();
+  resetForm(); refreshBtn(); render(); fetchBlue();
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function(){});
   if (!firebaseConfig || !firebaseConfig.apiKey) {
     useLocal("Modo de prueba: falta conectar Firebase, así que los datos quedan solo en este dispositivo.");
