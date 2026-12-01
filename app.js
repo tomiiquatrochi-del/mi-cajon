@@ -34,6 +34,8 @@ function parseMonto(s){
 }
 function catKey(c){ return c.trim().toLocaleLowerCase("es"); }
 function catName(c){ c = c.trim(); return c ? cap(c) : ""; }
+function titulo(x){ return x.aj ? "Ajuste por conteo" : x.n || catName(x.c) || (x.t === "out" ? "Gasto" : "Ingreso"); }
+function rawOf(x){ var v = { t:x.t, m:x.m, a:x.a, n:x.n, c:x.c, ts:x.ts }; if (x.aj) v.aj = 1; return v; }
 function el(tag, cls, text){ var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 function allItems(){
   var out = [];
@@ -75,29 +77,24 @@ function render(){
   if (rebuild) list.textContent = "";
   (rebuild ? mine : []).forEach(function(x){
     var li = el("li", seenReady && !seen[x.id] ? "nuevo" : "");
-    var que = el("div", "que", x.aj ? "Ajuste por conteo" : x.n || catName(x.c) || (x.t === "out" ? "Saqué / gasté" : "Guardé"));
-    var cu = el("div", "cuando", new Date(x.ts).toLocaleDateString("es-AR", {weekday:"short", day:"numeric", month:"short"}) + (!x.aj && x.c && x.n ? " · " + catName(x.c) : ""));
+    var b = el("button", "fila"); b.type = "button"; b.setAttribute("aria-haspopup", "dialog");
+    var que = el("span", "que", titulo(x));
+    var tipo = x.aj ? "Ajuste" : x.t === "out" ? "Gasto" : "Ingreso";
+    var cu = el("span", "cuando", tipo + " · " + new Date(x.ts).toLocaleDateString("es-AR", {weekday:"short", day:"numeric", month:"short"}) + (!x.aj && x.c && x.n ? " · " + catName(x.c) : ""));
     var n = el("span", "num " + x.t, (x.t === "out" ? "− " : "+ ") + money(x.a, x.m));
-    var acc = el("div", "acc");
-    if (!x.aj) {
-      var ed = el("button", "del", "Editar"); ed.type = "button";
-      ed.addEventListener("click", function(){ startEdit(x); });
-      acc.appendChild(ed);
-    }
-    var b = el("button", "del", "Borrar"); b.type = "button";
-    b.addEventListener("click", function(){
-      if (!b.classList.contains("sure")) {
-        b.classList.add("sure"); b.textContent = "¿Seguro?";
-        setTimeout(function(){ b.classList.remove("sure"); b.textContent = "Borrar"; }, 3000);
-      } else { if (editing && editing.id === x.id) stopEdit(); write(x.key, x.id, null); }
-    });
-    acc.appendChild(b);
-    li.appendChild(que); li.appendChild(n); li.appendChild(cu); li.appendChild(acc); list.appendChild(li);
+    var ch = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    ch.setAttribute("viewBox", "0 0 24 24"); ch.setAttribute("aria-hidden", "true"); ch.setAttribute("class", "chev");
+    ch.innerHTML = '<path d="M9 5l7 7-7 7"/>';
+    b.appendChild(que); b.appendChild(n); b.appendChild(ch); b.appendChild(cu);
+    b.addEventListener("click", function(){ openSheet(x); });
+    li.appendChild(b); list.appendChild(li);
   });
   if (loaded) { items.forEach(function(x){ seen[x.id] = 1; }); seenReady = true; }
   list.hidden = mine.length === 0;
   $("mov-title").hidden = mine.length === 0;
   $("vacio").hidden = mine.length > 0;
+  $("cats-out-title").textContent = "Gastos de " + mesSolo(viewKey) + " por categoría";
+  $("cats-in-title").textContent = "Ingresos de " + mesSolo(viewKey) + " por categoría";
   $("vacio").textContent = items.length === 0
     ? "Acá va a aparecer cada vez que guardes o saques plata. Anotá el primer monto arriba y el total se calcula solo."
     : "No hay movimientos anotados en este mes.";
@@ -219,6 +216,8 @@ function refreshBtn(){
   var a = parseMonto($("monto").value), out = tipoSel() === "out", m = $("mon-usd").checked ? "USD" : "ARS";
   var b = $("guardar"), f = $("fecha").value;
   b.classList.toggle("out", out);
+  $("monto-pre").textContent = m === "USD" ? "US$" : "$";
+  $("monto-pre").className = "pre " + (out ? "out" : "in");
   $("cat-label").textContent = out ? "Categoría del gasto" : "Categoría del ingreso";
   $("cat").placeholder = out ? "Ej: Nafta" : "Ej: Sueldo";
   renderChips();
@@ -226,7 +225,7 @@ function refreshBtn(){
   if (!(a > 0) || a > MAX) { b.textContent = a > MAX ? "Ese monto es demasiado grande" : $("monto").value.trim() ? "Ese monto no es válido" : "Escribí un monto"; return; }
   if (f && f > today()) { b.textContent = "La fecha no puede ser futura"; return; }
   b.disabled = false;
-  b.textContent = (editing ? "Guardar cambios: " : "Anotar ") + (out ? "salida de " : "ingreso de ") + money(a, m);
+  b.textContent = editing ? "Guardar cambios" : ("Anotar " + (out ? "gasto de " : "ingreso de ") + money(a, m)).replace(/\$ /g, "$\u00a0");
 }
 function resetForm(){
   $("monto").value = ""; $("nota").value = ""; $("cat").value = "";
@@ -234,19 +233,108 @@ function resetForm(){
 }
 function startEdit(x){
   editing = x;
+  $("sheet-edit").appendChild($("form")); $("sheet-ver").hidden = true; $("sheet-edit").hidden = false;
+  $("sheet-title").textContent = "Editar movimiento";
   $(x.t === "out" ? "tipo-out" : "tipo-in").checked = true;
   $(x.m === "USD" ? "mon-usd" : "mon-ars").checked = true;
   $("monto").value = nf.format(x.a); $("cat").value = catName(x.c); $("nota").value = x.n;
   $("fecha").max = today(); $("fecha").value = dstr(new Date(x.ts));
-  $("form-title").textContent = "Editar movimiento"; $("cancelar").hidden = false; $("error").hidden = true;
+  $("cancelar").hidden = false; $("error").hidden = true;
   refreshBtn();
-  $("anotar").scrollIntoView({block:"start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
 }
 function stopEdit(){
-  editing = null; $("form-title").textContent = "Anotar"; $("cancelar").hidden = true;
-  resetForm(); refreshBtn();
+  var was = editing;
+  editing = null; $("cancelar").hidden = true;
+  if (was) { $("anotar").appendChild($("form")); resetForm(); refreshBtn(); }
 }
-$("cancelar").addEventListener("click", stopEdit);
+$("cancelar").addEventListener("click", closeSheet);
+
+/* ---- Detalle de un movimiento (hoja que sube desde abajo) ---- */
+var sheetItem = null;
+function openSheet(x){
+  sheetItem = x;
+  $("sheet-title").textContent = "Detalle del movimiento";
+  $("sheet-ver").hidden = false; $("sheet-edit").hidden = true;
+  var tag = $("det-tag"); tag.textContent = x.aj ? "Ajuste" : x.t === "out" ? "− Gasto" : "+ Ingreso"; tag.className = "tag " + x.t;
+  var mo = $("det-monto"); mo.textContent = (x.t === "out" ? "− " : "+ ") + money(x.a, x.m); mo.className = "num det-monto " + x.t;
+  var dl = $("det-dl"); dl.textContent = "";
+  var f = new Date(x.ts).toLocaleDateString("es-AR", {weekday:"long", day:"numeric", month:"long", year:"numeric"});
+  [["Moneda", x.m === "USD" ? "Dólares" : "Pesos"], ["Categoría", x.aj ? "" : catName(x.c)], ["Nota", x.n], ["Fecha", cap(f)]].forEach(function(r){
+    if (!r[1]) return;
+    var d = el("div"); d.appendChild(el("dt", "", r[0])); d.appendChild(el("dd", "", r[1])); dl.appendChild(d);
+  });
+  $("det-editar").hidden = x.aj; $("det-aj").hidden = !x.aj;
+  $("det-acc").hidden = false; $("det-conf").hidden = true;
+  var s = $("sheet");
+  if (!s.open) { if (s.showModal) s.showModal(); else s.setAttribute("open", ""); }
+}
+function closeSheet(){ var s = $("sheet"); if (s.open) { if (s.close) s.close(); else s.removeAttribute("open"); } sheetClosed(); }
+function sheetClosed(){ stopEdit(); sheetItem = null; }
+$("sheet").addEventListener("close", sheetClosed);
+$("sheet").addEventListener("click", function(ev){ if (ev.target === $("sheet")) closeSheet(); });   // tocar afuera cierra
+$("sheet-x").addEventListener("click", closeSheet);
+$("det-editar").addEventListener("click", function(){ if (sheetItem) startEdit(sheetItem); });
+$("det-borrar").addEventListener("click", function(){ $("det-acc").hidden = true; $("det-conf").hidden = false; });
+$("det-no").addEventListener("click", function(){ $("det-acc").hidden = false; $("det-conf").hidden = true; });
+$("det-si").addEventListener("click", function(){
+  var x = sheetItem; if (!x) return;
+  closeSheet();
+  write(x.key, x.id, null);
+  toast("Borraste " + (x.t === "out" ? "un gasto" : "un ingreso") + " de " + money(x.a, x.m) + ".", function(){ write(x.key, x.id, rawOf(x)); });
+});
+
+/* ---- Aviso con "Deshacer" ---- */
+var toastTimer = null, toastUndo = null;
+function toast(msg, undo){
+  var t = $("toast");
+  $("toast-txt").textContent = msg.replace(/\$ /g, "$\u00a0");
+  toastUndo = undo || null; $("toast-undo").hidden = !undo;
+  t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(function(){ t.hidden = true; toastUndo = null; }, 7000);
+}
+$("toast-undo").addEventListener("click", function(){
+  var u = toastUndo; toastUndo = null; clearTimeout(toastTimer); $("toast").hidden = true;
+  if (u) { u(); toast("Listo, se deshizo el cambio."); }
+});
+
+/* ---- Puntos de miles mientras se escribe ---- */
+function liveMonto(input){
+  input.addEventListener("beforeinput", function(){ input.dataset.prev = input.value; });
+  input.addEventListener("input", function(ev){
+    var v = input.value, pos = input.selectionStart == null ? v.length : input.selectionStart, prev = input.dataset.prev || "";
+    var type = ev.inputType || "";
+    if (/^insertFrom(Paste|Drop)/.test(type)) {
+      var n = parseMonto(v);
+      if (n >= 0) { input.value = nf.format(n); return; }
+    }
+    // Lo que el usuario escribe como "." es la coma decimal: los puntos los pone la app.
+    if (ev.data === "." || ev.data === ",") { v = v.slice(0, pos - 1) + "," + v.slice(pos); }
+    // Si borró solo un punto de miles, borrar también el número que estaba antes.
+    if (type === "deleteContentBackward" && v.replace(/\./g, "") === prev.replace(/\./g, "") && pos > 0) {
+      v = v.slice(0, pos - 1) + v.slice(pos); pos--;
+    }
+    var sig = 0;
+    for (var i = 0; i < pos; i++) if (/[\d,]/.test(v[i])) sig++;
+    var clean = "", coma = false;
+    for (i = 0; i < v.length; i++) {
+      var c = v[i];
+      if (/\d/.test(c)) clean += c;
+      else if (c === "," && !coma) { coma = true; clean += c; }
+    }
+    var parts = clean.split(","), ent = parts[0].replace(/^0+(?=\d)/, "").slice(0, 12), dec = coma ? (parts[1] || "").slice(0, 2) : null;
+    if (coma && ent === "") ent = "0";
+    var out = ent.replace(/\B(?=(\d{3})+(?!\d))/g, ".") + (dec !== null ? "," + dec : "");
+    // Volver a poner el cursor después de la misma cantidad de números.
+    var p = 0, cnt = 0;
+    if (coma && parts[0] === "" && sig > 0) sig++;   // se agregó un "0" delante de la coma
+    while (p < out.length && cnt < sig) { if (/[\d,]/.test(out[p])) cnt++; p++; }
+    if (out !== input.value) {
+      input.value = out;
+      try { input.setSelectionRange(p, p); } catch(e){}
+    }
+  });
+}
+["monto", "c-ars", "c-usd"].forEach(function(id){ liveMonto($(id)); });
 $("form").addEventListener("input", refreshBtn);
 $("form").addEventListener("change", refreshBtn);
 $("form").addEventListener("submit", function(ev){
@@ -260,10 +348,17 @@ $("form").addEventListener("submit", function(ev){
   else { var p = f.split("-"); ts = new Date(+p[0], +p[1]-1, +p[2], 12).getTime(); }
   var key = ym(new Date(ts)), id = editing ? editing.id : newId(Date.now());
   var value = { t: tipoSel(), m: $("mon-usd").checked ? "USD" : "ARS", a: a, n: $("nota").value.trim(), c: catName($("cat").value), ts: ts };
+  var before = editing ? rawOf(editing) : null, beforeKey = editing ? editing.key : null;
   if (editing && editing.key !== key) write(editing.key, id, null);
   viewKey = key;
   write(key, id, value);
-  stopEdit();
+  if (before) {
+    closeSheet();
+    toast("Cambios guardados.", function(){ if (beforeKey !== key) write(key, id, null); write(beforeKey, id, before); viewKey = beforeKey; render(); });
+  } else {
+    resetForm(); refreshBtn();
+    toast("Anotaste " + (value.t === "out" ? "un gasto" : "un ingreso") + " de " + money(value.a, value.m) + ".", function(){ write(key, id, null); });
+  }
 });
 function shift(n){ viewKey = shiftKey(viewKey, n); render(); }
 $("prev").addEventListener("click", function(){ shift(-1); });

@@ -59,7 +59,7 @@
       <div class="blue-vals"><span>Compra <b class="num" id="blue-compra"></b></span><span>Venta <b class="num" id="blue-venta"></b></span></div>
       <p class="note" id="blue-total" hidden></p>
     </div>
-    <button type="button" class="btn2" id="conte-btn" aria-expanded="false" aria-controls="conte">Conté la caja</button>
+    <button type="button" class="btn2" id="conte-btn" aria-expanded="false" aria-controls="conte">Conté la caja: corregir el saldo</button>
     <form id="conte" autocomplete="off" hidden>
       <p class="note">Escribí lo que contaste y la app anota la diferencia como ajuste. Un ajuste cambia el saldo, pero no cuenta como ingreso ni como gasto. Dejá vacía la moneda que no contaste.</p>
       <div class="field">
@@ -78,12 +78,12 @@
     </form>
   </div>
 
-  <section id="anotar">
-    <h2 id="form-title">Anotar</h2>
+  <section id="anotar" class="tarjeta">
+    <h2>Anotar un movimiento</h2>
     <form id="form" autocomplete="off">
-      <div class="seg" role="radiogroup" aria-label="Tipo">
-        <label><input type="radio" name="tipo" id="tipo-in" value="in" checked><span>Guardé plata</span></label>
-        <label><input type="radio" name="tipo" id="tipo-out" value="out"><span>Saqué / gasté</span></label>
+      <div class="seg tipo" role="radiogroup" aria-label="Tipo de movimiento">
+        <label><input type="radio" name="tipo" id="tipo-in" value="in" checked><span>+ Ingreso<small>entra plata</small></span></label>
+        <label><input type="radio" name="tipo" id="tipo-out" value="out"><span>− Gasto<small>sale plata</small></span></label>
       </div>
       <div class="seg" role="radiogroup" aria-label="Moneda">
         <label><input type="radio" name="moneda" id="mon-ars" value="ARS" checked><span>Pesos $</span></label>
@@ -91,7 +91,7 @@
       </div>
       <div class="field">
         <label class="label" for="monto">Monto</label>
-        <input type="text" id="monto" inputmode="decimal" enterkeyhint="next" placeholder="0">
+        <div class="monto-box"><span class="pre" id="monto-pre" aria-hidden="true">$</span><input type="text" id="monto" inputmode="decimal" enterkeyhint="next" placeholder="0"></div>
       </div>
       <div class="field">
         <label class="label" for="cat" id="cat-label">Categoría del ingreso</label>
@@ -114,12 +114,6 @@
     </form>
   </section>
 
-  <section id="meses" hidden>
-    <h2>Ingresos mes a mes</h2>
-    <div class="cats" id="meses-body"></div>
-    <p class="note">Últimos 12 meses. No incluye los ajustes por conteo.</p>
-  </section>
-
   <section>
     <div class="meshead">
       <button type="button" id="prev" aria-label="Mes anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
@@ -127,20 +121,29 @@
       <button type="button" id="next" aria-label="Mes siguiente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
     </div>
     <div class="resumen">
-      <div class="rin"><span class="label">Entró</span><span class="num" id="r-in-ars">$ 0</span><span class="num" id="r-in-usd">US$ 0</span></div>
-      <div class="rout"><span class="label">Salió</span><span class="num" id="r-out-ars">$ 0</span><span class="num" id="r-out-usd">US$ 0</span></div>
+      <div class="rin"><span class="label">Ingresos del mes</span><span class="num" id="r-in-ars">$ 0</span><span class="num" id="r-in-usd">US$ 0</span></div>
+      <div class="rout"><span class="label">Gastos del mes</span><span class="num" id="r-out-ars">$ 0</span><span class="num" id="r-out-usd">US$ 0</span></div>
     </div>
+    <div class="movhead" id="mov-title" hidden>
+      <h2>Movimientos</h2>
+      <p class="note">Tocá uno para editarlo o borrarlo.</p>
+    </div>
+    <ul class="lista" id="lista" hidden></ul>
+    <p class="vacio" id="vacio">Acá va a aparecer cada vez que guardes o saques plata. Anotá el primer monto arriba y el total se calcula solo.</p>
     <div class="cats" id="cats-out" hidden>
-      <h2>Gastos por categoría</h2>
+      <h2 id="cats-out-title">Gastos por categoría</h2>
       <div class="cats" id="cats-out-body"></div>
     </div>
     <div class="cats" id="cats-in" hidden>
-      <h2>Ingresos por categoría</h2>
+      <h2 id="cats-in-title">Ingresos por categoría</h2>
       <div class="cats" id="cats-in-body"></div>
     </div>
-    <h2 id="mov-title" hidden>Movimientos</h2>
-    <ul class="lista" id="lista" hidden></ul>
-    <p class="vacio" id="vacio">Acá va a aparecer cada vez que guardes o saques plata. Anotá el primer monto arriba y el total se calcula solo.</p>
+  </section>
+
+  <section id="meses" hidden>
+    <h2>Ingresos mes a mes</h2>
+    <div class="cats" id="meses-body"></div>
+    <p class="note">Últimos 12 meses. No incluye los ajustes por conteo.</p>
   </section>
 
   <section class="cuenta" id="cuenta">
@@ -165,6 +168,35 @@
     <button type="button" class="btn2" id="salir" hidden>Cerrar sesión</button>
   </section>
 </div>
+
+<dialog id="sheet" aria-labelledby="sheet-title">
+  <div class="sheet-head">
+    <h2 id="sheet-title">Movimiento</h2>
+    <button type="button" class="x" id="sheet-x" aria-label="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div id="sheet-ver">
+    <div class="det">
+      <span class="tag" id="det-tag"></span>
+      <span class="num det-monto" id="det-monto"></span>
+      <dl id="det-dl"></dl>
+    </div>
+    <p class="note" id="det-aj" hidden>Los ajustes por conteo no se editan. Si está mal, borralo y volvé a contar la caja.</p>
+    <div class="acciones" id="det-acc">
+      <button type="button" class="btn2" id="det-editar">Editar</button>
+      <button type="button" class="btn2 peligro" id="det-borrar">Borrar</button>
+    </div>
+    <div class="confirma" id="det-conf" hidden>
+      <p><b>¿Borrar este movimiento?</b> El saldo se recalcula solo.</p>
+      <div class="acciones">
+        <button type="button" class="btn2" id="det-no">No</button>
+        <button type="button" class="btn out" id="det-si">Sí, borrar</button>
+      </div>
+    </div>
+  </div>
+  <div id="sheet-edit"></div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden><span id="toast-txt"></span><button type="button" id="toast-undo">Deshacer</button></div>
 
 <script type="module" src="app.js"></script>
 </body>
