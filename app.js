@@ -50,6 +50,88 @@ function allItems(){
   return out.sort(function(a,b){ return b.ts - a.ts; });
 }
 
+/* ---- Búsqueda y vehículos ---- */
+function norm(s){
+  return String(s || "").toLocaleLowerCase("es").normalize("NFD").replace(/[̀-ͯ]/g, "")
+    .replace(/([a-z0-9])[-.]([a-z0-9])/g, "$1$2").replace(/[^a-z0-9]+/g, " ").trim();
+}
+// Marca → modelos. "*" = solo cuenta si además se nombra la marca (palabras comunes o números ambiguos).
+// "Etiqueta=alias|alias" para otras formas de escribirlo.
+var VEH_MARCAS = {
+  "Peugeot":"peugeot|peugot|peugeut", "Citroën":"citroen|citroein", "Renault":"renault|reno", "Fiat":"fiat",
+  "Volkswagen":"volkswagen|vw|volks|wolkswagen", "Ford":"ford", "Chevrolet":"chevrolet|chevy|chevrolet", "Toyota":"toyota",
+  "Nissan":"nissan|nisan", "Honda":"honda", "Jeep":"jeep", "Hyundai":"hyundai|hiundai", "Kia":"kia", "Chery":"chery",
+  "Mercedes-Benz":"mercedes|mercedes benz|benz", "Mitsubishi":"mitsubishi", "Suzuki":"suzuki", "Iveco":"iveco",
+  "BMW":"bmw", "Audi":"audi", "Dodge":"dodge", "RAM":"ram", "Subaru":"subaru", "Mazda":"mazda", "Seat":"seat",
+  "Alfa Romeo":"alfa romeo", "Land Rover":"land rover", "Lifan":"lifan", "Geely":"geely", "Haval":"haval"
+};
+var VEH_MODELOS = {
+  "Peugeot":"106,205,206,207,208,301,306,307,308,405,406,408,504,505,2008,3008,5008,Partner,Expert,Boxer,RCZ",
+  "Citroën":"C3,C3 Aircross,C4,C4 Cactus,C4 Lounge,C5,C-Elysée=celysee|c elysee,Berlingo,Xsara,Xsara Picasso,Picasso,Saxo,Jumper,DS3",
+  "Renault":"Clio,Logan,Sandero,Stepway=stepway|sandero stepway,Kangoo,Mégane,Fluence,Duster,Oroch=oroch|duster oroch,Kwid,Symbol,Captur,Koleos,Trafic,*Master,Alaskan,Twingo,Scénic,Laguna,Kardian,9=r9|*9,12=r12|*12,18=r18|*18,19=r19|*19,21=r21|*21",
+  "Fiat":"*Uno,Palio,Siena,Grand Siena,Strada,Cronos,Argo,Mobi,*Toro,Fiorino,Duna,*Punto,*Idea,Qubo,Ducato,Pulse,Fastback,*500,*147,*128",
+  "Volkswagen":"Gol=gol|gol trend|gol power,Fox,CrossFox=crossfox|cross fox,Suran,Voyage,Saveiro,Vento,Bora,Polo,Virtus,Golf,Passat,Amarok,Tiguan,T-Cross=tcross|t cross,Nivus,Taos,*Up,Senda,Gacel,Sharan,Touareg",
+  "Ford":"*Fiesta,Ka,Focus,EcoSport=ecosport|eco sport,Ranger,Mondeo,Escort,Kuga,Territory,Maverick,F-100=f100|f 100,Falcon,Sierra,Transit,Courier,Bronco,Orion",
+  "Chevrolet":"Corsa,*Classic,Agile,Onix,Prisma,Cruze,Tracker,*Spin,Astra,Vectra,Meriva,Zafira,Celta,Aveo,Sonic,Cobalt,Montana,S10=s10|s 10,Captiva,Equinox,*Joy,Blazer,Silverado,Monza",
+  "Toyota":"Hilux,Corolla,Corolla Cross,Etios,Yaris,SW4=sw4|sw 4,RAV4=rav4|rav 4,Camry,Hiace,Prius",
+  "Nissan":"*March,Versa,Sentra,Frontier,Kicks,Tiida,*Note,X-Trail=xtrail|x trail",
+  "Honda":"Civic,Fit,*City,HR-V=hrv|hr v,WR-V=wrv|wr v,CR-V=crv|cr v,Accord",
+  "Jeep":"Renegade,Compass,Cherokee,Grand Cherokee,Wrangler,Commander",
+  "Hyundai":"Tucson,i10,i30,HB20=hb20|hb 20,H1=h1|h 1,*Santa Fe,Creta,Accent",
+  "Kia":"Picanto,Sportage,*Rio,Cerato,Sorento,Seltos,*Soul",
+  "Chery":"Tiggo,QQ",
+  "Mercedes-Benz":"Sprinter,Vito",
+  "Mitsubishi":"L200,Outlander,Lancer,Montero",
+  "Suzuki":"*Fun,Vitara,Swift",
+  "Iveco":"Daily"
+};
+var VEH_M = [], VEH_B = [];
+Object.keys(VEH_MARCAS).forEach(function(b){ VEH_MARCAS[b].split("|").forEach(function(a){ VEH_B.push({b:b, a:" " + a + " "}); }); });
+Object.keys(VEH_MODELOS).forEach(function(b){
+  VEH_MODELOS[b].split(",").forEach(function(e){
+    var p = e.split("="), lab = p[0].replace("*", ""), needs = p[0].charAt(0) === "*";
+    var als = p[1] ? p[1].split("|") : [norm(lab)];
+    als.forEach(function(a){
+      var nb = needs || a.charAt(0) === "*"; a = a.replace("*", "");
+      VEH_M.push({b:b, label:b + " " + lab, a:" " + a + " ", needs:nb, numeric:/^\d+$/.test(a)});
+    });
+  });
+});
+var vehCache = {};
+function vehiculoDe(texto){
+  var t = " " + norm(texto) + " ";
+  if (t.length < 3) return "";
+  if (t in vehCache) return vehCache[t];
+  var marcas = {}, primera = null, cand = [];
+  VEH_B.forEach(function(m){ var i = t.indexOf(m.a); if (i >= 0) { marcas[m.b] = 1; if (!primera || i < primera.i) primera = {b:m.b, i:i}; } });
+  VEH_M.forEach(function(m){ var i = t.indexOf(m.a); if (i >= 0 && (marcas[m.b] || !m.needs)) cand.push({m:m, i:i}); });
+  // Si se nombró una marca, ganan sus modelos.
+  if (Object.keys(marcas).length && cand.some(function(c){ return marcas[c.m.b]; })) cand = cand.filter(function(c){ return marcas[c.m.b]; });
+  // Primero nombres (no números, que pueden ser años); entre nombres, el más largo ("C4 Cactus" antes que "C4"); si no, el primero escrito.
+  cand.sort(function(x, y){
+    if (x.m.numeric !== y.m.numeric) return x.m.numeric ? 1 : -1;
+    if (!x.m.numeric && x.m.a.length !== y.m.a.length) return y.m.a.length - x.m.a.length;
+    return x.i - y.i;
+  });
+  var r = cand.length ? cand[0].m.label : primera ? primera.b + " (sin modelo)" : "";
+  vehCache[t] = r;
+  return r;
+}
+function vehiculo(x){ return x.aj ? "" : vehiculoDe(x.n + " " + x.c); }
+function coincide(x, q){
+  if (x.aj) return false;
+  var t = " " + norm(x.n + " " + catName(x.c) + " " + vehiculo(x)) + " ";
+  return q.split(" ").every(function(w){ return t.indexOf(w) >= 0; });
+}
+function buscarQ(){ return norm($("buscar").value); }
+function buscar(texto){
+  $("buscar").value = texto; render();
+  var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  $("buscar-box").scrollIntoView({behavior: reduce ? "auto" : "smooth", block:"start"});
+}
+$("buscar").addEventListener("input", function(){ render(); });
+$("buscar").addEventListener("keydown", function(ev){ if (ev.key === "Enter") $("buscar").blur(); });
+
 function render(){
   var items = lastItems = allItems(), thisKey = ym(new Date());
   var tot = {ARS:0, USD:0}, r = {inARS:0, inUSD:0, outARS:0, outUSD:0};
@@ -68,11 +150,13 @@ function render(){
   $("r-out-ars").textContent = money(r.outARS / 100, "ARS"); $("r-out-usd").textContent = money(r.outUSD / 100, "USD");
   $("mes").textContent = cap(mesLargo(viewKey));
   $("next").disabled = viewKey >= thisKey;
-  renderCats(items, "out"); renderCats(items, "in"); renderMeses(items, thisKey); renderChips(); conteRefresh(); renderBlue();
+  renderCats(items, "out"); renderCats(items, "in"); renderVeh(items); renderMeses(items, thisKey); renderChips(); conteRefresh(); renderBlue();
 
   var list = $("lista");
-  var mine = items.filter(function(x){ return x.key === viewKey; });
-  var sig = viewKey + "|" + mine.map(function(x){ return [x.id, x.ts, x.t, x.m, x.a, x.c, x.n].join("~"); }).join(",");
+  var delMes = items.filter(function(x){ return x.key === viewKey; });
+  var q = buscarQ(), mine = q ? delMes.filter(function(x){ return coincide(x, q); }) : delMes;
+  renderBusqueda(q, mine, delMes.length);
+  var sig = viewKey + "|" + q + "|" + mine.map(function(x){ return [x.id, x.ts, x.t, x.m, x.a, x.c, x.n].join("~"); }).join(",");
   var rebuild = sig !== lastSig; lastSig = sig;
   if (rebuild) list.textContent = "";
   (rebuild ? mine : []).forEach(function(x){
@@ -92,22 +176,49 @@ function render(){
   if (loaded) { items.forEach(function(x){ seen[x.id] = 1; }); seenReady = true; }
   list.hidden = mine.length === 0;
   $("mov-title").hidden = mine.length === 0;
-  $("vacio").hidden = mine.length > 0;
+  $("mov-h").textContent = q ? "Movimientos encontrados" : "Movimientos";
+  $("vacio").hidden = mine.length > 0 || (q && delMes.length > 0);
   $("cats-out-title").textContent = "Gastos de " + mesSolo(viewKey) + " por categoría";
   $("cats-in-title").textContent = "Ingresos de " + mesSolo(viewKey) + " por categoría";
+  $("cats-veh-title").textContent = "Ventas de " + mesSolo(viewKey) + " por vehículo";
   $("vacio").textContent = items.length === 0
     ? "Acá va a aparecer cada vez que guardes o saques plata. Anotá el primer monto arriba y el total se calcula solo."
     : "No hay movimientos anotados en este mes.";
 }
 
-function barRow(name, extra, amount, pct, note){
-  var li = el("li");
+function barRow(name, extra, amount, pct, note, onTap){
+  var li = el("li"), box = li;
+  if (onTap) { li.className = "tap"; box = el("button", "catrow"); box.type = "button"; box.addEventListener("click", onTap); li.appendChild(box); }
   var nom = el("span", "nom", name + " ");
   if (extra) nom.appendChild(extra);
   var bar = el("span", "bar"), fill = el("i"); fill.style.width = pct + "%"; bar.appendChild(fill);
-  li.appendChild(nom); li.appendChild(el("span", "num", amount)); li.appendChild(bar);
-  if (note) li.appendChild(el("span", "delta", note));
+  box.appendChild(nom); box.appendChild(el("span", "num", amount)); box.appendChild(bar);
+  if (note) box.appendChild(el("span", "delta", note));
   return li;
+}
+function renderBusqueda(q, found, totalMes){
+  $("buscar-box").hidden = totalMes === 0 && !q;
+  var box = $("busq-res"); box.textContent = ""; box.hidden = !q;
+  if (!q) return;
+  var s = {inARS:0, inUSD:0, outARS:0, outUSD:0}, n = {in:0, out:0};
+  found.forEach(function(x){ s[x.t + x.m] += Math.round(x.a * 100); n[x.t]++; });
+  var txt = "«" + $("buscar").value.trim() + "» en " + mesSolo(viewKey) + ": ";
+  txt += found.length === 0 ? "no hay movimientos que coincidan." : found.length === 1 ? "1 movimiento." : found.length + " movimientos.";
+  box.appendChild(el("p", "total", txt));
+  if (found.length) {
+    var res = el("div", "resumen");
+    [["out", "Gastado", "rout"], ["in", "Cobrado", "rin"]].forEach(function(r){
+      if (!n[r[0]]) return;
+      var d = el("div", r[2]);
+      d.appendChild(el("span", "label", r[1] + (n[r[0]] === 1 ? " · 1 vez" : " · " + n[r[0]] + " veces")));
+      ["ARS", "USD"].forEach(function(m){ var v = s[r[0] + m]; if (v) d.appendChild(el("span", "num", money(v / 100, m))); });
+      res.appendChild(d);
+    });
+    box.appendChild(res);
+  }
+  var b = el("button", "link", "Ver todos los movimientos"); b.type = "button";
+  b.addEventListener("click", function(){ $("buscar").value = ""; render(); });
+  box.appendChild(b);
 }
 function renderCats(items, tipo){
   var prevKey = shiftKey(viewKey, -1);
@@ -134,12 +245,42 @@ function renderCats(items, tipo){
             : d === 0 ? "Igual que en " + mesSolo(prevKey)
             : money(Math.abs(d) / 100, cur) + (d > 0 ? " más" : " menos") + " que en " + mesSolo(prevKey);
         }
-        ul.appendChild(barRow(g.name, el("span", "pct", (pct < 1 ? "<1" : Math.round(pct)) + " %"), money(g.sum / 100, cur), pct, note));
+        ul.appendChild(barRow(g.name, el("span", "pct", (pct < 1 ? "<1" : Math.round(pct)) + " %"), money(g.sum / 100, cur), pct, note,
+          g.k === "sin categoria" || g.k === "sin categoría" ? null : function(){ buscar(g.name); }));
       });
     body.appendChild(el("p", "total", (cur === "USD" ? "En dólares: " : "En pesos: ") + money(tot[cur] / 100, cur) + " en total"));
     body.appendChild(ul);
   });
   $("cats-" + tipo).hidden = !(tot.ARS || tot.USD);
+}
+function renderVeh(items){
+  var by = {ARS:{}, USD:{}}, tot = {ARS:0, USD:0}, ingresos = 0, sin = 0;
+  items.forEach(function(x){
+    if (x.key !== viewKey || x.t !== "in" || x.aj) return;
+    ingresos++;
+    var v = vehiculo(x);
+    if (!v) { sin++; return; }
+    var c = Math.round(x.a * 100);
+    if (!by[x.m][v]) by[x.m][v] = {name:v, sum:0, n:0};
+    by[x.m][v].sum += c; by[x.m][v].n++; tot[x.m] += c;
+  });
+  var body = $("cats-veh-body"); body.textContent = "";
+  ["ARS","USD"].forEach(function(cur){
+    if (!tot[cur]) return;
+    var ul = el("ul", "in"), list = Object.keys(by[cur]).map(function(k){ return by[cur][k]; }).sort(function(a,b){ return b.sum - a.sum; });
+    list.forEach(function(g){
+      ul.appendChild(barRow(g.name, el("span", "pct", g.n === 1 ? "1 venta" : g.n + " ventas"), money(g.sum / 100, cur), g.sum / list[0].sum * 100, "",
+        function(){ buscar(g.name); }));
+    });
+    body.appendChild(el("p", "total", (cur === "USD" ? "En dólares: " : "En pesos: ") + money(tot[cur] / 100, cur) + " en repuestos con vehículo reconocido"));
+    body.appendChild(ul);
+  });
+  var nota = "La app reconoce marca y modelo en la nota o la categoría de cada ingreso (ej: “Capot Peugeot 208”). Tocá un vehículo para ver sus ventas.";
+  if (sin) nota = (sin === 1 ? "1 ingreso de este mes no tiene un vehículo reconocido. " : sin + " ingresos de este mes no tienen un vehículo reconocido. ")
+    + "Para que se cuenten, escribí marca y modelo en la nota (ej: “Capot Peugeot 208”).";
+  if (body.firstChild && !sin) nota = "Tocá un vehículo para ver cada venta. Se reconoce por la marca y el modelo escritos en la nota.";
+  $("cats-veh-nota").textContent = nota;
+  $("cats-veh").hidden = ingresos === 0;
 }
 function renderMeses(items, thisKey){
   var sums = {ARS:{}, USD:{}}, any = {ARS:false, USD:false}, first = thisKey;
@@ -259,7 +400,7 @@ function openSheet(x){
   var mo = $("det-monto"); mo.textContent = (x.t === "out" ? "− " : "+ ") + money(x.a, x.m); mo.className = "num det-monto " + x.t;
   var dl = $("det-dl"); dl.textContent = "";
   var f = new Date(x.ts).toLocaleDateString("es-AR", {weekday:"long", day:"numeric", month:"long", year:"numeric"});
-  [["Moneda", x.m === "USD" ? "Dólares" : "Pesos"], ["Categoría", x.aj ? "" : catName(x.c)], ["Nota", x.n], ["Fecha", cap(f)]].forEach(function(r){
+  [["Moneda", x.m === "USD" ? "Dólares" : "Pesos"], ["Categoría", x.aj ? "" : catName(x.c)], ["Nota", x.n], ["Vehículo", vehiculo(x)], ["Fecha", cap(f)]].forEach(function(r){
     if (!r[1]) return;
     var d = el("div"); d.appendChild(el("dt", "", r[0])); d.appendChild(el("dd", "", r[1])); dl.appendChild(d);
   });
