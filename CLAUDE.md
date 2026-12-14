@@ -27,8 +27,6 @@ Movimiento: `t` (`"in"` | `"out"`), `m` (`"ARS"` | `"USD"`), `a` (monto, número
 - Se escribe con `setDoc(..., {merge:true})`; borrar es `deleteField()` sobre el id.
 - Las sumas se hacen en centavos enteros.
 - Los ajustes (`aj`) cambian el saldo pero **no** cuentan como ingreso ni gasto en los resúmenes.
-- "Buscar en el mes" filtra los movimientos por nota, categoría o vehículo y suma lo gastado/cobrado (ej: limpieza).
-- "Ventas por vehículo": `vehiculoDe()` en `app.js` reconoce marca y modelo en la nota/categoría de los ingresos con las listas `VEH_MARCAS` y `VEH_MODELOS` (para sumar un modelo nuevo, agregarlo ahí). No se guarda nada extra en Firestore.
 
 ## Al hacer cambios
 
